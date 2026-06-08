@@ -1,0 +1,103 @@
+════════════════════════════════════════════════════════════════
+  MiniGPT — Your Own AI Built From Scratch
+════════════════════════════════════════════════════════════════
+
+PROJECT STRUCTURE
+─────────────────
+  config.py          ← All settings (model size, training params)
+  model.py           ← The full GPT architecture (transformer)
+  tokenizer.py       ← Converts text ↔ numbers
+  data/
+    prepare.py       ← Downloads training data
+  train.py           ← Trains the model
+  generate.py        ← Generates text from trained model
+  app.py             ← Web chat interface (FastAPI)
+  templates/
+    index.html       ← Chat UI (HTML/CSS/JS)
+  MiniGPT_Colab.ipynb ← Google Colab notebook (USE THIS FOR TRAINING)
+  requirements.txt   ← Python packages needed
+
+
+════════════════════════════════════════════════════════════════
+  OPTION A: TRAIN ON GOOGLE COLAB (RECOMMENDED — FREE GPU)
+════════════════════════════════════════════════════════════════
+
+1. Go to  https://colab.research.google.com
+2. Upload MiniGPT_Colab.ipynb
+3. Set Runtime → Change runtime type → GPU (T4)
+4. Run all cells top to bottom
+5. Training takes ~30 minutes
+6. Download minigpt.pt when done
+
+
+════════════════════════════════════════════════════════════════
+  OPTION B: TRAIN LOCALLY (NEEDS A GPU OR WILL BE SLOW)
+════════════════════════════════════════════════════════════════
+
+Step 1 — Install dependencies:
+  pip install -r requirements.txt
+
+Step 2 — Download and prepare training data:
+  python data/prepare.py --dataset shakespeare
+
+Step 3 — Train the model:
+  python train.py
+  (watch the loss go down every 500 steps)
+
+Step 4 — Generate text:
+  python generate.py --prompt "To be or not to be" --tokens 300
+
+Step 5 — Run the web chat:
+  python app.py
+  Open browser at: http://localhost:8000
+
+
+════════════════════════════════════════════════════════════════
+  UNDERSTANDING THE TRAINING OUTPUT
+════════════════════════════════════════════════════════════════
+
+  step     0 | train: 4.22 | val: 4.21   ← knows nothing yet
+  step   500 | train: 2.71 | val: 2.74   ← learning patterns
+  step  1000 | train: 2.10 | val: 2.15   ← forming words
+  step  2500 | train: 1.75 | val: 1.82   ← writing sentences
+  step  5000 | train: 1.45 | val: 1.58   ← coherent text!
+
+  The model is saved automatically whenever val loss improves.
+
+
+════════════════════════════════════════════════════════════════
+  TUNE THE MODEL (config.py)
+════════════════════════════════════════════════════════════════
+
+  TINY  → 4 layers, trains in 5 min  → quick testing
+  SMALL → 6 layers, trains in 30 min → good quality (default)
+  MEDIUM→ 8 layers, trains in 2 hrs  → best quality
+
+  In train.py, change:
+    cfg = SMALL    ← change to TINY or MEDIUM
+
+
+════════════════════════════════════════════════════════════════
+  GENERATION PARAMETERS (generate.py)
+════════════════════════════════════════════════════════════════
+
+  --temp  0.5   focused/conservative output
+  --temp  0.8   balanced (default)
+  --temp  1.2   creative/surprising output
+
+  --topk  10    very conservative word choices
+  --topk  200   balanced (default)
+  --topk  500   more variety
+
+  Example:
+    python generate.py --prompt "HAMLET:" --tokens 400 --temp 0.9
+
+
+════════════════════════════════════════════════════════════════
+  DEPLOY TO INTERNET (FREE)
+════════════════════════════════════════════════════════════════
+
+  1. Push to GitHub
+  2. Go to huggingface.co/spaces → New Space → Gradio
+  3. Upload model + code
+  4. Share the public link on your portfolio/resume
