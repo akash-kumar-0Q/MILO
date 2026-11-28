@@ -243,7 +243,8 @@ class GPT(nn.Module):
 
     @classmethod
     def load(cls, path: str, device: str = "cpu") -> tuple["GPT", GPTConfig]:
-        checkpoint = torch.load(path, map_location=device)
+        # Only load trusted checkpoints created by this project.
+        checkpoint = torch.load(path, map_location=device, weights_only=False)
         config = checkpoint["config"]
         model  = cls(config)
         model.load_state_dict(checkpoint["model_state"])

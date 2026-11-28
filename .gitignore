@@ -41,3 +41,14 @@ Thumbs.db
 # Logs
 *.log
 wandb/
+
+# MILO project files
+experiments/
+user doc/
+data/conversations/*.txt
+data/conversations/*.bin
+data/conversations/*.json
+
+# Temporary files
+*.tmp
+*.bak
