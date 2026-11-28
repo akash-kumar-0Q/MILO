@@ -1,322 +1,376 @@
-<div align="center">
+# MILO
+### A Small GPT-Style Language Model Built from Scratch
 
-# MiniGPT
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
+![Status](https://img.shields.io/badge/Status-Experimental-orange)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-### A Decoder-Only Transformer Language Model Built From Scratch
+**MILO is an experimental decoder-only Transformer language model developed using Python and PyTorch.** The project explores how language models work by implementing tokenization, Transformer architecture, training, and text generation from the ground up, without relying on pretrained model weights.
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python)](https://python.org)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c?style=flat-square&logo=pytorch)](https://pytorch.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
-[![Colab](https://img.shields.io/badge/Train%20on-Google%20Colab-F9AB00?style=flat-square&logo=googlecolab)](MiniGPT_Colab.ipynb)
+The long-term goal is to develop a lightweight AI assistant that can run locally and work offline, making AI experimentation more accessible to students.
 
-*No API. No pretrained weights. Pure PyTorch — every layer written from scratch.*
+> **Current status:** MILO is under active development. It is a learning and research project, not yet a general-purpose conversational AI system.
 
-</div>
+---
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Objectives](#objectives)
+- [Architecture](#architecture)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Model Development](#model-development)
+- [Getting Started](#getting-started)
+- [Training MILO v0.3](#training-milo-v03)
+- [Running the Chat Interface](#running-the-chat-interface)
+- [Experiments](#experiments)
+- [Current Limitations](#current-limitations)
+- [Roadmap](#roadmap)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
 
 ---
 
-## Overview
+## Project Overview
 
-MiniGPT is a **from-scratch implementation** of the GPT (Generative Pre-trained Transformer) architecture, the same family of models underlying ChatGPT, GPT-2, and GPT-3. This project implements every component of the transformer stack — tokenization, positional encoding, multi-head causal self-attention, feed-forward networks, and autoregressive decoding — without relying on any high-level library abstractions or pretrained checkpoints.
+MILO explores the development of a small GPT-style language model trained from randomly initialized parameters.
 
-The goal is to demonstrate a deep, mechanistic understanding of large language model internals: not just *using* AI, but *building* it.
+Rather than downloading an existing pretrained language model, the project focuses on understanding and implementing the underlying process:
 
----
+1. Preparing and tokenizing text data.
+2. Building a decoder-only Transformer.
+3. Training the model through next-token prediction.
+4. Evaluating training and validation loss.
+5. Generating text using the trained model.
+6. Experimenting with memorization, overfitting, and generalization.
+
+The project currently contains multiple development stages, including character-level tokenization, byte-level BPE tokenization, and controlled training experiments.
+
+## Objectives
+
+- Build a GPT-style language model from scratch.
+- Understand Transformer architecture and next-token prediction.
+- Experiment with different tokenization approaches.
+- Study how training data and model configuration affect performance.
+- Develop a lightweight model that can eventually operate offline.
+- Explore deployment on local machines and potentially across local networks.
 
 ## Architecture
 
-MiniGPT implements the **decoder-only transformer** (GPT-style), as described in *"Attention Is All You Need"* (Vaswani et al., 2017) and the GPT-2 paper (Radford et al., 2019).
+MILO uses a decoder-only Transformer architecture.
 
-```
-Input Text
-    │
-    ▼
-[Character Tokenizer]       vocab_size = |Σ| unique chars
-    │
-    ▼
-[Token Embedding]           W_e ∈ ℝ^(V × d_model)
-    +
-[Positional Embedding]      W_p ∈ ℝ^(T × d_model)
-    │
-    ▼  ×N blocks
-┌─────────────────────────────────────────┐
-│  LayerNorm                              │
-│      │                                  │
-│  CausalSelfAttention ──────────────┐   │
-│      │                             │   │
-│  Residual connection  ◄────────────┘   │
-│      │                                  │
-│  LayerNorm                              │
-│      │                                  │
-│  MLP (d_model → 4d → d_model)  ──┐    │
-│      │                            │    │
-│  Residual connection  ◄───────────┘   │
-└─────────────────────────────────────────┘
-    │
-    ▼
-[Final LayerNorm]
-    │
-    ▼
-[Linear Head]               W_h ∈ ℝ^(d_model × V)   [weight-tied with W_e]
-    │
-    ▼
-[Softmax → Token Probabilities]
-```
+### High-level architecture
 
-### Causal Self-Attention (Mathematical Detail)
-
-For each transformer block, the multi-head attention mechanism computes:
-
-```
-Attention(Q, K, V) = softmax( QKᵀ / √d_k ) · V
+```text
+             Input Text
+                 |
+                 v
+             Tokenizer
+                 |
+                 v
+           Token Embedding
+                 +
+          Positional Embedding
+                 |
+                 v
+        Transformer Blocks
+                 |
+          +------+------+
+          |             |
+          v             v
+     Causal Self     Feed-Forward
+      Attention        Network
+          |             |
+          +------+------+
+                 |
+           Residual Connections
+                 |
+                 v
+           Final LayerNorm
+                 |
+                 v
+          Language Model Head
+                 |
+                 v
+          Next-Token Prediction
+                 |
+                 v
+           Generated Text
 ```
 
-Where:
-- **Q, K, V** = learned linear projections of the input: `Q = XW_Q`, `K = XW_K`, `V = XW_V`
-- **d_k** = head dimension = `d_model / n_heads` (scaling prevents vanishing gradients in softmax)
-- The **causal mask** sets all upper-triangular entries to `-∞` before softmax, ensuring token `i` can only attend to tokens `≤ i` (autoregressive property)
+### Main components
 
-Multi-head attention runs `h` attention heads in parallel, concatenates their outputs, and projects back:
+| Component | Purpose |
+|---|---|
+| Token Embedding | Converts token IDs into vector representations. |
+| Positional Embedding | Provides information about token positions. |
+| Causal Self-Attention | Allows each token to attend to previous tokens. |
+| Feed-Forward Network | Processes token representations through an MLP. |
+| Layer Normalization | Normalizes intermediate representations. |
+| Residual Connections | Preserve information across Transformer blocks. |
+| Language Model Head | Produces scores for the next token. |
 
-```
-MultiHead(Q,K,V) = Concat(head₁, ..., headₕ) · W_O
-```
+The model is trained using next-token prediction with cross-entropy loss.
 
-### Feed-Forward Network
+## Technology Stack
 
-Each position is processed independently by a two-layer MLP:
-
-```
-FFN(x) = GELU(xW₁ + b₁)W₂ + b₂
-```
-
-Where `W₁ ∈ ℝ^(d_model × 4d_model)` and `W₂ ∈ ℝ^(4d_model × d_model)`. The 4× expansion ratio follows the original GPT-2 design.
-
-**GELU** (Gaussian Error Linear Unit) is used instead of ReLU:
-
-```
-GELU(x) = x · Φ(x) ≈ 0.5x(1 + tanh[√(2/π)(x + 0.044715x³)])
-```
-
-### Residual Connections & Layer Normalisation
-
-Pre-norm formulation (more training-stable than post-norm):
-
-```
-x = x + Attention(LayerNorm(x))
-x = x + FFN(LayerNorm(x))
-```
-
-`LayerNorm` normalises across the feature dimension, not the batch:
-
-```
-LayerNorm(x) = γ · (x - μ) / (σ + ε) + β
-```
-
----
-
-## Model Configurations
-
-| Config | Layers | Heads | d_model | Parameters | Train Time (T4 GPU) |
-|--------|--------|-------|---------|------------|---------------------|
-| TINY   | 4      | 4     | 128     | ~1.5M      | ~5 minutes          |
-| SMALL  | 6      | 6     | 384     | ~10M       | ~30 minutes         |
-| MEDIUM | 8      | 8     | 512     | ~24M       | ~2 hours            |
-
-> For reference: GPT-2 Small = 117M params, GPT-3 = 175B params.
-
----
-
-## Training
-
-### Objective
-
-The model is trained with **cross-entropy loss** over next-token prediction (language modelling):
-
-```
-L = -1/T · Σᵢ log P(xᵢ | x₁, ..., xᵢ₋₁)
-```
-
-This is equivalent to maximising the log-likelihood of the training corpus under the model.
-
-### Optimiser
-
-**AdamW** (Adam with decoupled weight decay):
-
-```
-mₜ = β₁mₜ₋₁ + (1 - β₁)gₜ
-vₜ = β₂vₜ₋₁ + (1 - β₂)gₜ²
-θₜ = θₜ₋₁ - α · m̂ₜ / (√v̂ₜ + ε) - αλθₜ₋₁
-```
-
-Default hyperparameters: `β₁=0.9`, `β₂=0.95`, `lr=3e-4`, `λ=0.1`
-
-Gradient clipping at norm `1.0` prevents exploding gradients.
-
-### Training Dynamics
-
-| Step | Train Loss | What the model can do |
-|------|-----------|----------------------|
-| 0    | ~4.2      | Random noise |
-| 500  | ~2.7      | Learns character frequency distribution |
-| 1000 | ~2.1      | Begins forming valid words |
-| 2500 | ~1.8      | Produces grammatical phrases |
-| 5000 | ~1.5      | Generates coherent paragraphs |
-
----
-
-## Tokenisation
-
-MiniGPT uses a **character-level tokeniser** — the simplest possible approach:
-
-- Vocabulary = all unique characters in the training corpus (typically 65–100 tokens)
-- `encode("hello")` → `[46, 43, 50, 50, 53]`
-- `decode([46, 43, 50, 50, 53])` → `"hello"`
-
-This is intentionally simple. Production models (GPT-2, GPT-4) use **Byte-Pair Encoding (BPE)** which operates on subword units and achieves ~50,000-token vocabularies, dramatically improving sample efficiency.
-
----
-
-## Text Generation
-
-Autoregressive generation: at each step, sample the next token from the model's predicted distribution, append it to the context, and repeat.
-
-### Temperature Scaling
-
-```
-P(xᵢ = k) = softmax(zₖ / τ)
-```
-
-- `τ → 0`: Greedy decoding (always pick highest probability token)
-- `τ = 1`: Unmodified model distribution
-- `τ > 1`: Flatter distribution, more diversity, higher perplexity
-
-### Top-K Sampling
-
-Restricts sampling to the `k` highest-probability tokens, zeroing out the rest before re-normalising. Prevents sampling from the long tail of unlikely tokens while preserving diversity.
-
----
+| Technology | Usage |
+|---|---|
+| Python | Main programming language |
+| PyTorch | Model architecture and training |
+| NumPy | Dataset processing |
+| Byte-level BPE | MILO v0.3 tokenization |
+| Git and GitHub | Version control and project hosting |
 
 ## Project Structure
 
-```
-MiniGPT/
-├── model.py               # GPT model — attention, MLP, transformer blocks
-├── config.py              # Hyperparameter configs (TINY / SMALL / MEDIUM)
-├── tokenizer.py           # Character-level tokeniser with save/load
-├── train.py               # Training loop — AdamW, gradient clipping, checkpointing
-├── generate.py            # CLI inference — temperature + top-k sampling
-├── app.py                 # FastAPI web server
-├── templates/
-│   └── index.html         # Dark-themed chat UI
+```text
+MILO/
+│
 ├── data/
-│   └── prepare.py         # Dataset download + tokenisation pipeline
-├── MiniGPT_Colab.ipynb    # Self-contained Google Colab training notebook
+│   └── conversations/
+│       ├── prepare_chat_data.py
+│       └── prepare_milo_v03.py
+│
+├── model.py
+├── config.py
+├── tokenizer.py
+├── tokenizer_bpe.py
+│
+├── milo_train.py
+├── milo_chat.py
+│
+├── milo_v03_train.py
+├── milo_v03_chat.py
+│
+├── milo_demo_train.py
+├── milo_demo_chat.py
+├── milo_memorization_test.py
+│
+├── train.py
+├── generate.py
+├── app.py
+│
 ├── requirements.txt
-└── HOW_TO_RUN.txt
+├── LICENSE
+└── README.md
 ```
 
----
+**Note:** The repository also retains files from the original MiniGPT foundation. The MILO-specific scripts provide separate training and inference workflows.
 
-## Quick Start
+Training datasets, generated tokenizers, binary data files, checkpoints, and experiment outputs are excluded from version control.
 
-### Option A — Google Colab (Recommended, Free GPU)
+## Model Development
 
-1. Open [MiniGPT_Colab.ipynb](MiniGPT_Colab.ipynb) in Google Colab
-2. Set **Runtime → Change runtime type → T4 GPU**
-3. Run all cells — training completes in ~30 minutes
+### Development stages
 
-### Option B — Local
+| Version / Experiment | Description |
+|---|---|
+| v0.1 | Initial character-level language model. |
+| v0.2 | Conversational training experiments using character-level tokenization. |
+| v0.3 | Byte-level BPE tokenizer and a separate GPT training pipeline. |
+| Memorization experiment | Tests whether a freshly initialized model can learn and reproduce a controlled sequence. |
+| Factual Q&A demonstration | Tests answer-only training on a small collection of factual questions. |
+
+### MILO v0.3 configuration
+
+The current v0.3 training script uses the TINY GPT configuration with the following settings:
+
+| Setting | Value |
+|---|---:|
+| Transformer layers | 4 |
+| Attention heads | 4 |
+| Embedding dimension | 128 |
+| Context length | 128 tokens |
+| Vocabulary size | 512 (default preparation setting) |
+| Batch size | 16 |
+| Training steps | 1,000 (default) |
+| Learning rate | 0.0003 |
+| Optimizer | AdamW |
+| Initialization | Random |
+
+The model has approximately 873,216 parameters with the recorded 512-token vocabulary configuration.
+
+These are experimental settings, not performance guarantees.
+
+## Getting Started
+
+### 1. Clone the repository
 
 ```bash
-# 1. Clone
-git clone https://github.com/akhilkarthik/MiniGPT.git
-cd MiniGPT
+git clone https://github.com/akash-kumar-0Q/MILO.git
+cd MILO
+```
 
-# 2. Install dependencies
+### 2. Create a virtual environment
+
+**Windows PowerShell:**
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-
-# 3. Download and prepare dataset
-python data/prepare.py --dataset shakespeare
-
-# 4. Train
-python train.py
-
-# 5. Generate text
-python generate.py --prompt "To be or not to be" --tokens 400 --temp 0.8
-
-# 6. Launch web chat
-python app.py
-# Open: http://localhost:8000
 ```
 
----
+For GPU training, install a PyTorch build compatible with your CUDA environment. Refer to the official [PyTorch installation guide](https://pytorch.org/get-started/locally/).
 
-## Generation Examples
+### 4. Prepare your training dataset
 
-After training on TinyShakespeare (~1M characters, 5000 steps):
+The conversation dataset is intentionally not included in this repository.
 
-**Prompt:** `"ROMEO:"`
-```
-ROMEO:
-The heart that speaks of love, doth speak in vain,
-When beauty's self is lost to night's despair,
-And time, that cruel master of all pain,
-Hath stolen from mine eyes what once was fair.
+Create:
+
+```text
+data/conversations/conversations.txt
 ```
 
-**Prompt:** `"To be or not to be"`
+Use conversation blocks separated by blank lines. The current preparation scripts expect the `User:` and `ANTON:` labels.
+
+Example:
+
+```text
+User: What is Python?
+ANTON: Python is a programming language.
+
+User: What is a variable?
+ANTON: A variable is a named location used to store a value.
 ```
-To be or not to be the question here,
-Whether 'tis nobler in the mind to bear
-The slings and arrows of most grievous fate,
-Or take up arms against a doubtful state.
+
+You can replace these examples with your own appropriately licensed training data.
+
+## Training MILO v0.3
+
+First, prepare the dataset and tokenizer:
+
+```bash
+python data/conversations/prepare_milo_v03.py
 ```
 
-*(Quality improves significantly with larger configs and longer training.)*
+This creates:
 
----
+- `chat_v03_train.bin`
+- `chat_v03_val.bin`
+- `milo_v03_bpe_tokenizer.json`
 
-## Key Implementation Details
+These generated files remain local and are not committed to Git.
 
-| Aspect | Choice | Reason |
-|--------|--------|--------|
-| Norm position | Pre-norm | More stable gradients during early training |
-| Activation | GELU | Smoother than ReLU; standard in GPT-2+ |
-| Weight init | N(0, 0.02) | GPT-2 paper recommendation |
-| Weight tying | Embedding ↔ LM Head | Reduces parameters, improves generalisation |
-| Residual scaling | 1/√(2N) | Prevents activation explosion with depth |
-| Attention bias | None | Modern models omit bias in QKV projections |
+Next, train the model:
 
----
+```bash
+python milo_v03_train.py
+```
 
-## Limitations & Future Work
+The training script:
 
-- **Character-level tokeniser** — BPE would dramatically improve token efficiency
-- **No instruction tuning** — this is a base language model, not a chat assistant
-- **Small scale** — scaling laws (Hoffmann et al., 2022) show quality improves predictably with compute
-- **No KV-cache** — inference can be accelerated significantly with key-value caching
-- **Possible extensions:** BPE tokeniser, rotary positional embeddings (RoPE), grouped-query attention (GQA), flash attention
+1. Loads the prepared training and validation data.
+2. Loads the byte-level BPE tokenizer.
+3. Initializes a new GPT model with random weights.
+4. Trains using AdamW and next-token prediction.
+5. Evaluates training and validation loss.
+6. Saves the best validation checkpoint.
 
----
+The default checkpoint location is:
 
-## References
+```text
+checkpoints/milo/milo_v03_bpe.pt
+```
 
-1. Vaswani et al. (2017) — *Attention Is All You Need* — [arXiv:1706.03762](https://arxiv.org/abs/1706.03762)
-2. Radford et al. (2019) — *Language Models are Unsupervised Multitask Learners* (GPT-2)
-3. Brown et al. (2020) — *Language Models are Few-Shot Learners* (GPT-3) — [arXiv:2005.14165](https://arxiv.org/abs/2005.14165)
-4. Hoffmann et al. (2022) — *Training Compute-Optimal Large Language Models* (Chinchilla) — [arXiv:2203.15556](https://arxiv.org/abs/2203.15556)
-5. Loshchilov & Hutter (2019) — *Decoupled Weight Decay Regularization* (AdamW) — [arXiv:1711.05101](https://arxiv.org/abs/1711.05101)
-6. Karpathy, A. — *nanoGPT* — [github.com/karpathy/nanoGPT](https://github.com/karpathy/nanoGPT)
+The script protects an existing checkpoint from accidental overwriting.
 
----
+## Running the Chat Interface
 
-## Author
+After successful training:
 
-**Akhil Karthik** — [github.com/akhilkarthik](https://github.com/akhilkarthik)
+```bash
+python milo_v03_chat.py
+```
 
----
+The chat interface loads the v0.3 checkpoint and its matching tokenizer.
 
-<div align="center">
-<sub>Built with PyTorch · No pretrained weights · No API calls · Pure transformer from scratch</sub>
-</div>
+Type a message and the model will generate a response.
+
+Use `exit` or `quit` to close the interface.
+
+**Important:** The model's generated responses may be repetitive, inaccurate, or incoherent. The current small training corpus does not establish general language understanding.
+
+## Experiments
+
+The repository includes separate experiments to investigate model behaviour.
+
+### 1. Controlled memorization
+
+`milo_memorization_test.py`
+
+Tests whether a randomly initialized model can learn and reproduce a fixed training sequence.
+
+### 2. Factual Q&A demonstration
+
+`milo_demo_train.py` and `milo_demo_chat.py`
+
+Explore answer-only training on a small set of factual questions.
+
+These experiments demonstrate learning on controlled examples. Exact reproduction of training examples should not be confused with generalization to unseen questions.
+
+## Current Limitations
+
+MILO is still an early-stage experimental model.
+
+Known limitations include:
+
+- Small training corpus and limited vocabulary.
+- Limited conversational ability.
+- Weak generalization to unseen questions.
+- Risk of memorizing training examples.
+- No established benchmark demonstrating broad language understanding.
+- No production-ready desktop application or web deployment.
+- No completed intranet or internet deployment configuration.
+- No established latency or memory benchmark for a final product.
+
+The current model should be treated as an educational and experimental system, not a replacement for larger language models.
+
+## Roadmap
+
+### Current development
+
+- [x] Initial GPT-style Transformer implementation.
+- [x] Character-level tokenizer.
+- [x] Conversational training pipeline.
+- [x] Byte-level BPE tokenizer.
+- [x] Separate v0.3 training and chat scripts.
+- [x] Controlled memorization experiment.
+- [x] Factual Q&A training experiment.
+- [ ] Expand and improve training data.
+- [ ] Improve conversational consistency.
+- [ ] Evaluate on unseen examples.
+
+### Future development
+
+- [ ] Improve model architecture and training efficiency.
+- [ ] Study the effect of training data scale.
+- [ ] Build a usable offline AI application.
+- [ ] Measure inference latency and memory requirements.
+- [ ] Explore local network deployment.
+- [ ] Investigate optional internet-connected capabilities.
+- [ ] Develop a configurable software interface for students.
+
+Future features are planned research directions and are not yet implemented.
+
+## Acknowledgements
+
+MILO's repository retains the original MiniGPT codebase and development history by [Akhil Karthik](https://github.com/akhilkarthik).
+
+This project builds upon that starting point through separate MILO training pipelines, tokenizer experiments, and additional development work.
+
+The original MIT license and attribution are retained in the repository.
+
+## License
+
+This project is distributed under the MIT License. See the [LICENSE](LICENSE) file for details.
