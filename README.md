@@ -16,20 +16,13 @@ The long-term goal is to develop a lightweight AI assistant that can run locally
 
 ## Table of Contents
 
-- [Project Overview](#project-overview)
-- [Objectives](#objectives)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [Project Structure](#project-structure)
-- [Model Development](#model-development)
-- [Getting Started](#getting-started)
-- [Training MILO v0.3](#training-milo-v03)
-- [Running the Chat Interface](#running-the-chat-interface)
-- [Experiments](#experiments)
-- [Current Limitations](#current-limitations)
-- [Roadmap](#roadmap)
-- [Acknowledgements](#acknowledgements)
-- [License](#license)
+- [Project Overview](#project-overview)                         - [Objectives](#objectives)
+- [Architecture](#architecture)                                 - [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)                       - [Model Development](#model-development)
+- [Getting Started](#getting-started)                           - [Training MILO v0.3](#training-milo-v03)
+- [Running the Chat Interface](#running-the-chat-interface)     - [Experiments](#experiments)
+- [Current Limitations](#current-limitations)                   - [Roadmap](#roadmap)
+- [Acknowledgements](#acknowledgements)                         - [License](#license)
 
 ---
 
